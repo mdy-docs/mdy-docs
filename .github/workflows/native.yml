@@ -97,7 +97,10 @@ jobs:
         if: matrix.os == 'windows-latest'
         uses: msys2/setup-msys2@v2
         with:
-          msystem: MINGW64
+          # UCRT rather than the old msvcrt, as lamassu's own CI has it: it is
+          # the runtime with timespec_get, which is lamassu's clock on Windows,
+          # and with a C99 printf.
+          msystem: UCRT64
           update: true
           # The Windows PATH has to come through, or the node that
           # setup-node installs is invisible to this shell — `npm: command
@@ -105,7 +108,7 @@ jobs:
           path-type: inherit
           install: >-
             make
-            mingw-w64-x86_64-gcc
+            mingw-w64-ucrt-x86_64-gcc
             diffutils
 
       - uses: actions/setup-node@v7

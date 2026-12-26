@@ -1010,7 +1010,7 @@ check-sites: build/mdy$(EXE)
 # ever linked it, since every binary compiles NIS_SRCS directly.)
 EMCC ?= emcc
 EMAR ?= emar
-LAM_SRCS := $(wildcard $(LAMASSU)/src/runtime/*.c) $(wildcard $(LAMASSU)/src/frontend/*.c) \
+LAM_SRCS := $(wildcard $(LAMASSU)/src/runtime/*.c $(LAMASSU)/src/runtime/*/*.c) $(wildcard $(LAMASSU)/src/frontend/*.c) \
             $(LAMASSU)/third_party/baru-re/src/re_lexer.c $(LAMASSU)/third_party/baru-re/src/re_parser.c \
             $(LAMASSU)/third_party/baru-re/src/re_compiler.c $(LAMASSU)/third_party/baru-re/src/re_vm.c
 LAM_INC  := -I$(LAMASSU)/include -I$(LAMASSU)/src -I$(LAMASSU)/src/runtime -I$(LAMASSU)/src/frontend \
@@ -1018,7 +1018,7 @@ LAM_INC  := -I$(LAMASSU)/include -I$(LAMASSU)/src -I$(LAMASSU)/src/runtime -I$(L
 WASM_OUT := build/wasm/mdy-native.mjs
 
 WASM_LAM_OBJS := $(addprefix build/wasm/lam/,$(notdir $(LAM_SRCS:.c=.o)))
-build/wasm/liblamassu.a: $(LAM_SRCS) $(wildcard $(LAMASSU)/include/*.h $(LAMASSU)/src/*/*.h)
+build/wasm/liblamassu.a: $(LAM_SRCS) $(wildcard $(LAMASSU)/include/*.h $(LAMASSU)/src/*/*.h $(LAMASSU)/src/*/*/*.h)
 	@mkdir -p build/wasm/lam
 	@for f in $(LAM_SRCS); do \
 	  $(EMCC) -O2 -std=c11 -D_POSIX_C_SOURCE=200809L $(LAM_INC) -c $$f -o build/wasm/lam/`basename $$f .c`.o || exit 1; \
