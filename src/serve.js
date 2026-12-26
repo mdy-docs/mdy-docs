@@ -51,7 +51,61 @@ const MIME = {
   '.ico': 'image/x-icon',
   '.woff': 'font/woff',
   '.woff2': 'font/woff2',
+  '.pdf': 'application/pdf',
+  '.mp4': 'video/mp4',
+  '.m4v': 'video/mp4',
+  '.webm': 'video/webm',
+  '.mov': 'video/quicktime',
+  '.mp3': 'audio/mpeg',
+  '.m4a': 'audio/mp4',
+  '.ogg': 'audio/ogg',
+  '.wav': 'audio/wav',
 };
+
+/** The type a path is served as. A camera's .JPG is a .jpg. */
+const mimeType = (ext) => MIME[ext.toLowerCase()] ?? 'application/octet-stream';
+
+/**
+ * The one byte range a request asks for, against a body of `size` bytes:
+ * { start, end } inclusive, `null` for "send all of it", or 'unsatisfiable'.
+ *
+ * `null` covers everything a server is allowed to ignore, which is most of the
+ * grammar: another unit, several ranges at once, a malformed one — and any
+ * If-Range, since nothing here is served with a validator for it to match.
+ */
+function byteRange(req, size) {
+  if (req.method !== 'GET' || req.headers['if-range']) return null;
+  const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? '');
+  if (!m || (m[1] === '' && m[2] === '')) return null;
+  if (m[1] === '') {
+    // bytes=-500 is the LAST 500, not the first.
+    const length = Number(m[2]);
+    return length === 0 || size === 0 ? 'unsatisfiable' : { start: Math.max(0, size - length), end: size - 1 };
+  }
+  const start = Number(m[1]);
+  const end = m[2] === '' ? size - 1 : Math.min(Number(m[2]), size - 1);
+  if (m[2] !== '' && Number(m[2]) < start) return null;
+  return start >= size ? 'unsatisfiable' : { start, end };
+}
+
+/** Send a file's bytes, or the part of them asked for. Not a nicety: Safari
+ * will not play a <video> at all from a server that ignores Range, and no
+ * browser can seek in one. */
+function sendBytes(req, res, type, body) {
+  const headers = { 'content-type': type, 'cache-control': 'no-store', 'accept-ranges': 'bytes' };
+  const range = byteRange(req, body.length);
+  if (range === 'unsatisfiable') {
+    res.writeHead(416, { ...headers, 'content-range': `bytes */${body.length}` });
+    res.end();
+    return;
+  }
+  if (range) {
+    headers['content-range'] = `bytes ${range.start}-${range.end}/${body.length}`;
+    body = body.subarray(range.start, range.end + 1);
+  }
+  res.writeHead(range ? 206 : 200, { ...headers, 'content-length': body.length });
+  res.end(body);
+}
 
 // Changes that must not retrigger a rebuild: build output, VCS/editor
 // droppings, dependencies.
@@ -250,7 +304,7 @@ export async function serveSite(root, options = {}) {
     const candidates = p === '' ? ['index.html'] : p.endsWith('/') ? [`${p}index.html`] : [p, `${p}/index.html`];
     for (const key of candidates) {
       if (!outputs.has(key)) continue;
-      const type = MIME[extname(key)] ?? 'application/octet-stream';
+      const type = mimeType(extname(key));
       const body = type.startsWith('text/html') ? withReload(outputs.get(key)) : outputs.get(key);
       res.writeHead(200, { 'content-type': type, 'cache-control': 'no-store' });
       res.end(body);
@@ -261,9 +315,7 @@ export async function serveSite(root, options = {}) {
     // path, no pretty-URL candidates (these are literal file paths, not
     // pages).
     if (binaryOutputs.has(p)) {
-      const type = MIME[extname(p)] ?? 'application/octet-stream';
-      res.writeHead(200, { 'content-type': type, 'cache-control': 'no-store' });
-      res.end(Buffer.from(binaryOutputs.get(p)));
+      sendBytes(req, res, mimeType(extname(p)), Buffer.from(binaryOutputs.get(p)));
       return;
     }
 
@@ -271,11 +323,7 @@ export async function serveSite(root, options = {}) {
     if (p !== '') {
       const body = await readStatic(staticDirs, p);
       if (body) {
-        res.writeHead(200, {
-          'content-type': MIME[extname(p)] ?? 'application/octet-stream',
-          'cache-control': 'no-store',
-        });
-        res.end(body);
+        sendBytes(req, res, mimeType(extname(p)), body);
         return;
       }
     }

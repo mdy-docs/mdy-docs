@@ -1,6 +1,6 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { cp, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -22,6 +22,8 @@ before(async () => {
   siteDir = join(tmpRoot, 'blog');
   await cp(exampleBlog, siteDir, { recursive: true });
   await cp(exampleBlogStyleX, join(tmpRoot, 'blog-style-x'), { recursive: true });
+  // The example has no static/ of its own, and some tests below put files there.
+  await mkdir(join(siteDir, 'static'), { recursive: true });
   site = await serveSite(siteDir, { port: 0 });
 });
 after(async () => {
@@ -60,6 +62,40 @@ test('static/logo.png is served flattened at /logo.png; its metadata sidecar is 
 
   const sidecar = await get('/logo.png.mdy');
   assert.equal(sidecar.status, 404);
+});
+
+test('a static file can be asked for in part, which is what lets a video play and seek', async () => {
+  await writeFile(join(siteDir, 'static', 'clip.mp4'), '0123456789');
+  const ask = async (range, more = {}) => {
+    const res = await fetch(new URL('/clip.mp4', site.url), { headers: { ...(range && { range }), ...more } });
+    return [res.status, res.headers.get('content-range'), await res.text()];
+  };
+
+  const whole = await get('/clip.mp4');
+  assert.equal(whole.headers.get('content-type'), 'video/mp4');
+  assert.equal(whole.headers.get('accept-ranges'), 'bytes');
+  assert.equal(whole.headers.get('content-length'), '10');
+  assert.deepEqual(await ask(), [200, null, '0123456789']);
+
+  assert.deepEqual(await ask('bytes=0-1'), [206, 'bytes 0-1/10', '01']);
+  assert.deepEqual(await ask('bytes=4-'), [206, 'bytes 4-9/10', '456789']);
+  assert.deepEqual(await ask('bytes=8-99'), [206, 'bytes 8-9/10', '89']);
+  assert.deepEqual(await ask('bytes=-3'), [206, 'bytes 7-9/10', '789']);
+  assert.deepEqual(await ask('bytes=-99'), [206, 'bytes 0-9/10', '0123456789']);
+
+  assert.deepEqual(await ask('bytes=10-'), [416, 'bytes */10', '']);
+  assert.deepEqual(await ask('bytes=-0'), [416, 'bytes */10', '']);
+
+  // What a server may ignore, it answers whole.
+  for (const range of ['bytes=5-2', 'bytes=-', 'bytes=0-1,4-5', 'lines=0-1']) {
+    assert.deepEqual(await ask(range), [200, null, '0123456789'], range);
+  }
+  assert.deepEqual(await ask('bytes=0-1', { 'if-range': '"x"' }), [200, null, '0123456789']);
+});
+
+test("a file's type does not depend on the case of its extension", async () => {
+  await writeFile(join(siteDir, 'static', 'PHOTO.JPG'), 'x');
+  assert.equal((await get('/PHOTO.JPG')).headers.get('content-type'), 'image/jpeg');
 });
 
 test('the search index and widget script are both served', async () => {
