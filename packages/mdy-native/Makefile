@@ -106,14 +106,22 @@ endif
 # at all. lamassu's is `static` as of 52f0bfd, and a symbol-table comparison
 # says that was the only name the two archives had in common: 181 exports
 # against 273, one overlap.
+
+# Everything lamassu's own makefile builds from. Without it these exist or they
+# do not, and moving the submodule leaves every binary here on the old engine.
+# The touch settles it: lamassu's make may decide a file here changes nothing.
+LAM_DEPS := $(shell find $(LAMASSU)/src $(LAMASSU)/include $(LAMASSU)/third_party/baru-re \
+  \( -name '*.c' -o -name '*.h' \) -not -path '*/build/*' 2>/dev/null)
 LAM_LIBS := $(LAMASSU)/build/liblamassu_runtime.a $(LAMASSU)/build/liblamassu_frontend.a
 
-$(LAM_LIBS):
+$(LAM_LIBS): $(LAM_DEPS)
 	$(MAKE) -C $(LAMASSU) libs
+	@touch $(LAM_LIBS)
 
 LAM_ASAN_LIBS := $(LAMASSU)/build/liblamassu_runtime_asan.a $(LAMASSU)/build/liblamassu_frontend_asan.a
-$(LAM_ASAN_LIBS):
+$(LAM_ASAN_LIBS): $(LAM_DEPS)
 	$(MAKE) -C $(LAMASSU) build/liblamassu_runtime_asan.a build/liblamassu_frontend_asan.a
+	@touch $(LAM_ASAN_LIBS)
 
 # ...and with the failing allocator forced in, for build/mdy-af. lamassu
 # reports an allocation it could not make as an error the guest can see, and
@@ -556,8 +564,9 @@ $(HL_OUT): $(HL_SRC) $(HL_DIR)/build.mjs
 $(HL_HDR): $(HL_SRC) $(HL_DIR)/build.mjs
 	@node $(HL_DIR)/build.mjs --c-header $@
 
-$(LAMASSU)/build/lamassu:
+$(LAMASSU)/build/lamassu: $(LAM_DEPS) $(LAMASSU)/tools/lamassu.c
 	$(MAKE) -C $(LAMASSU) cli
+	@touch $@
 
 .PHONY: highlight check-highlight
 highlight: $(HL_OUT)
