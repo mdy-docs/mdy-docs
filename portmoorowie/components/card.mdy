@@ -1,4 +1,0 @@
-# A photo with its title over it. Takes: image, title
-< figure class="card"
-  <img src="{{ req.image }}" alt="" loading="lazy"
-  <figcaption>{{ req.title }}

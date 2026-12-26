@@ -1,9 +1,0 @@
-+++
-title: Newsletters
-hero: /uploads/2024/10/P1020098.jpg
-+++
-# New issues go in data/newsletters.yaml. The latest two years show here,
-# older ones on old-newsletters.mdy
-{{ $.render({ path: "components/newsletters.mdy" }, { years: $.findOne({ path: "data/newsletters.yaml" }).years.slice(0, 2) }) }}
-
-[[ Click here for previous newsletters | /old-newsletters/ ]]
