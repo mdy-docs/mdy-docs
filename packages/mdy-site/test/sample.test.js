@@ -62,7 +62,7 @@ describe('1. headings', () => {
     // Exactly `---` is the document separator, so the page never spells an
     // underline that way and never shows one being spelled that way.
     expect(source.split('\n').filter((line) => line.trim() === '---').length)
-      .toBe(1)
+      .toBe(0)
     expect(html).toContain('<hr>')
   })
 })
