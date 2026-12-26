@@ -35,8 +35,28 @@ const processor = unified()
   .use(remarkGfm)
   .use(remarkAlert)
   .use(remarkRehype, { allowDangerousHtml: true })
+  .use(keepLeadingBlankLine)
   .use(rehypeRaw)
   .freeze();
+
+/**
+ * A fenced block whose first line is blank keeps it.
+ *
+ * HTML ignores one newline straight after `<pre>`, and only there. Since
+ * 9.2, hast-util-raw hands the parser a text node's whitespace as whitespace
+ * without the `<code>` tag in between having ended that rule, so the newline
+ * a document wrote is taken for the ignorable one. One more in front is the
+ * one that gets ignored. The test in test/markdown.test.js fails, with a
+ * line too many, on the day hast-util-raw no longer needs this.
+ */
+function keepLeadingBlankLine() {
+  return function visit(node) {
+    const code = node.tagName === 'pre' ? node.children[0] : undefined;
+    const text = code?.tagName === 'code' ? code.children[0] : undefined;
+    if (text?.type === 'text' && text.value.startsWith('\n')) text.value = `\n${text.value}`;
+    for (const child of node.children ?? []) visit(child);
+  };
+}
 
 /**
  * Markdown text → a hast tree.

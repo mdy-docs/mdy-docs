@@ -1046,9 +1046,9 @@ static int leave_block(MD_BLOCKTYPE type, void *detail, void *ud) {
         }
 
         case MD_BLOCK_TABLE:
-            /* The newlines wrap() puts inside a table are foster-parented
-             * out of it by the HTML parse — raw.c's job, not one written
-             * out here. */
+            /* The newlines wrap() puts inside a table stay there: the HTML
+             * parse keeps whitespace in a table and moves anything else out
+             * in front of it. */
             close_block(b);
             return 0;
 

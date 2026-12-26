@@ -17,20 +17,16 @@
  * sending only a `raw` value through the tokenizer. Two things follow, and
  * neither survives a round trip through bytes:
  *
- *   - Text is never re-tokenized, so an empty text node stays one and a `<`
- *     that was text stays text.
- *   - A table's whitespace is FOSTER-PARENTED out. HTML5 lets whitespace sit
- *     in a table, but the rule collects a RUN of character tokens, and these
- *     arrive one text node at a time between start tags. Writing that rule
- *     out by hand for tables is the alternative; this gets it for the same
- *     reason node does.
+ *   - Text stays text: a `<` that was text is not the start of a tag.
+ *   - What HTML5 says about character data in a table is said by the parser,
+ *     about the tree as it stands, rather than written out here by hand:
+ *     whitespace stays in the table and anything else is foster-parented.
  *
- * So this pushes into lexbor's construction dispatcher, which is the same
- * layer of the same algorithm as parse5's `_processToken`.
+ * So this drives lexbor's construction, which is the same layer of the same
+ * algorithm as parse5's `_processToken`.
  *
- * WHAT IS PUSHED AND WHAT IS FED. Text and comments are pushed as tokens,
- * because that is the half that has to bypass the tokenizer. A start tag is
- * WRITTEN OUT and fed to the tokenizer instead of pushed, which parse5 cannot
+ * EVERYTHING IS FED, nothing is pushed as a token. Text is escaped and a
+ * start tag is written out, and both go to the tokenizer, which parse5 cannot
  * do and lexbor can: the tokenizer then interns the attribute names, sets the
  * last-start-tag that RAWTEXT needs, and switches its own state — all of which
  * hast-util-raw has to reach into parse5 and do by hand. The bytes it reads
@@ -97,45 +93,6 @@ static void *raw_calloc(size_t n, size_t size) {
 
 /* ---- out: the tree we have, into the parser ------------------------------ */
 
-/* The dispatcher answers false when the token must be re-dispatched — a mode
- * change that reprocesses it — which is the loop lexbor's own tokenizer
- * callback runs. */
-static void push(Raw *r, lxb_html_token_t *t) {
-    if (r->failed) return;
-    while (lxb_html_tree_construction_dispatcher(r->tree, t) == false) { }
-    if (r->tree->status != LXB_STATUS_OK) r->failed = 1;
-}
-
-/*
- * A text node, as a character token — and NEVER as a whitespace one, which is
- * the whole of why a table's newlines end up in front of it rather than
- * inside it.
- *
- * HTML5 keeps whitespace in a table and foster-parents anything else. parse5
- * decides which by the token's TYPE, and hast-util-raw only ever sends
- * `CHARACTER`, never `WHITESPACE_CHARACTER` — so every text node a markdown
- * tree puts inside a table is treated as non-whitespace and hoisted out.
- * lexbor decides by looking at the characters, so it is spec-correct and
- * keeps them. Node's answer is the one this has to produce, so the flag that
- * decision hangs on is set here to say what parse5's token type would have
- * said.
- *
- * `have_non_ws` matters only while the in-table-text mode is collecting, and
- * that mode clears it on entry (in_table.c), so setting it for text anywhere
- * else changes nothing.
- */
-static void push_text(Raw *r, const char *s, size_t len) {
-    lxb_html_token_t t = { 0 };
-    t.tag_id = LXB_TAG__TEXT;
-    t.type = LXB_HTML_TOKEN_TYPE_OPEN;
-    t.text_start = (const lxb_char_t *)s;
-    t.text_end = (const lxb_char_t *)s + len;
-    t.begin = t.text_start;
-    t.end = t.text_end;
-    push(r, &t);
-    if (!r->failed) r->tree->pending_table.have_non_ws = true;
-}
-
 static void feed(Raw *r, const char *s, size_t len) {
     if (r->failed || len == 0) return;
     if (lxb_html_parse_fragment_chunk_process(r->parser, (const lxb_char_t *)s, len) != LXB_STATUS_OK)
@@ -160,32 +117,10 @@ static void feed(Raw *r, const char *s, size_t len) {
  * normalises to `\n`: doc.c has already done that to every source this can
  * see, so there is none to lose.
  */
-/*
- * Between a <table> and its first cell, where HTML5 decides whether character
- * data belongs in the table or in front of it. See push_text: node's answer
- * comes from the token TYPE its parser is handed, and the only way to say
- * that here is to hand the tree a token and set the flag beside it — which
- * means going round the tokenizer, in the one place where that is worth the
- * ordering it costs.
- */
-static int in_table_context(const lxb_html_tree_t *tree) {
-    return tree->mode == lxb_html_tree_insertion_mode_in_table
-        || tree->mode == lxb_html_tree_insertion_mode_in_table_text
-        || tree->mode == lxb_html_tree_insertion_mode_in_table_body
-        || tree->mode == lxb_html_tree_insertion_mode_in_row;
-}
-
 static void feed_text(Raw *r, const char *s, size_t len) {
-    if (r->failed) return;
-
-    if (in_table_context(r->tree)) { push_text(r, s, len); return; }
-
-    if (len == 0) {
-        /* Nothing to tokenize, and an empty text node is still a node — the
-         * one thing that has to be pushed. See the local patch in in_body.c. */
-        push_text(r, "", 0);
-        return;
-    }
+    /* An empty text node is no token at all, and so no node: hast-util-raw
+     * sends one token per run of characters, and there are none. */
+    if (r->failed || len == 0) return;
 
     mdy_buf b = { .ok = 1, .seed = 256 };
     for (size_t i = 0; i < len; i++) {
