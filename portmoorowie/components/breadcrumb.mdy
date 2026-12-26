@@ -1,0 +1,2 @@
+# Takes: title
+<p class="breadcrumb">[[ Gallery | /gallery/ ]] » {{ req.title }}

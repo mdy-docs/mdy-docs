@@ -1,0 +1,214 @@
+albums:
+  - slug: general
+    title: General
+    cover: about-stobie001.jpg
+    photos:
+      - about-stobie001.jpg
+      - defib.jpg
+      - gilbert.jpg
+      - P1020611.jpg
+      - P1020111.jpg
+      - P1020098.jpg
+      - P1030474.jpg
+      - P1040421.jpg
+      - P1030475.jpg
+      - P1040434.jpg
+      - P1030482.jpg
+      - P1050117.jpg
+      - P1020101.jpg
+      - P1050032.jpg
+      - P1050768.jpg
+      - P1060799.jpg
+      - { file: Picture-242.jpg, caption: "Point Gilbert" }
+      - Picture-141a.jpg
+      - P1080176.jpg
+      - Picture-808913897.jpg
+      - PA300048.jpg
+      - P1090350.jpg
+      - seat.jpg
+  - slug: historic-jetty
+    title: Historic Jetty
+    cover: jetty-men.jpg
+    photos:
+      - jetty-boat.jpg
+      - jetty-men.jpg
+      - picture-255.jpg
+      - picture-258-scaled.jpg
+      - picture-257b.jpg
+      - picture-250sepia-1.jpg
+      - picture-249.jpg
+      - picture-262-scaled.jpg
+      - port-moorowie-jetty_ramp_shed.jpg
+      - unnamed1.jpg
+      - port-moorowie-shed_horses.jpg
+      - port-moorowie-jetty.jpg
+  - slug: historic-jetty-brought-to-life
+    title: Historic Jetty Brought to Life
+    cover: jetty-from-dunecolored.JPG
+    photos:
+      - { file: jetty-from-dunecolored.JPG, caption: "historic jetty (AI): original black and white photo colored and enhanced by AI" }
+      - { file: busy-port-colored.JPG, caption: "historic port (AI): original black and white photo colored and enhanced by AI" }
+      - { file: shore-boat-jetty-colored.JPG, caption: "boat at jetty (AI): original black and white photo colored and enhanced by AI" }
+      - { file: on-jetty-boat-colored.JPG, caption: "boat at jetty (AI): original black and white photo colored and enhanced by AI" }
+      - { file: shed-horses.JPG, caption: "shed (AI): original black and white photo colored and enhanced by AI" }
+      - { file: jetty-broken-men-colored.JPG, caption: "men on broken jetty (AI): original black and white photo colored and enhanced by AI" }
+      - { file: jetty-shed-colored.JPG, caption: "jetty and shed colored (AI): original black and white photo colored and enhanced by AI" }
+  - slug: activities
+    title: Activities
+    cover: about-sky.jpg
+    photos:
+      - about-fish.jpg
+      - about-boat.jpg
+      - about-trike.jpg
+      - about-sky.jpg
+      - img085.jpg
+      - picnic-table.jpg
+      - P1030634.jpg
+      - run.jpg
+      - P1030593.jpg
+      - P1030583.jpg
+      - P1090200.jpg
+  - slug: aerial
+    title: Aerial
+    cover: aerial-photo02.jpg
+    photos:
+      - aerial-photo02.jpg
+      - aerial.png
+  - slug: shelters
+    title: Shelters
+    cover: shelter01.jpg
+    photos:
+      - shelter02.jpg
+      - shelter03.jpg
+      - shelter04.jpg
+      - shelter01.jpg
+      - P1020287.jpg
+  - slug: beaches
+    title: Beaches
+    cover: IMG_20210212_162800.jpg
+    photos:
+      - beach-reef.jpg
+      - beach-tide.jpg
+      - beach002.jpg
+      - IMG_20210212_162800.jpg
+      - IMG20230511095844.jpg
+  - slug: fauna
+    title: Fauna
+    cover: birds06.jpg
+    photos:
+      - birds03.jpg
+      - birds02.jpg
+      - birds04.jpg
+      - bird07.jpg
+      - birds06.jpg
+      - birds05.jpg
+      - eagle.jpg
+      - contact-bird.jpg
+      - emus.jpg
+      - echidna.jpg
+      - lizard.jpg
+      - IMG20211201130717.jpg
+      - seal.jpg
+      - pelican.jpg
+      - P1080186.jpg
+      - P1010064.jpg
+      - P1040323.jpg
+  - slug: steps-to-the-beach
+    title: Steps to the Beach
+    cover: P1020721.jpg
+    photos:
+      - dune-steps.jpg
+      - steps-closeup.jpg
+      - P1020721.jpg
+      - P1020725.jpg
+      - Picture-227.jpg
+      - P1050157.jpg
+  - slug: historic-haussen-house
+    title: Historic Haussen House
+    cover: ruins01.jpg
+    photos:
+      - ruins01.jpg
+      - ruins03.jpg
+      - ruins02.jpg
+  - slug: ocean-treasures
+    title: Ocean Treasures
+    cover: ocean03.jpg
+    photos:
+      - ocean01.jpg
+      - ocean04.jpg
+      - ocean02.jpg
+      - ocean03.jpg
+  - slug: flora
+    title: Flora
+    cover: purple-flower.jpg
+    photos:
+      - purple-flower.jpg
+      - red-flower.jpg
+      - IMG20230820133739.jpg
+      - IMG_20240706_122851.jpg
+      - red-green-flower.jpg
+      - small-white-flower.jpg
+      - native-plants.jpg
+      - spikey-flower.jpg
+      - P1030129.jpg
+      - white-flower.jpg
+      - P1030135.jpg
+      - violet-flower.jpg
+      - yellow-flower.jpg
+  - slug: walking-trails
+    title: Walking Trails
+    cover: path.jpg
+    photos:
+      - path.jpg
+      - P1030424.jpg
+      - IMG20220716151843.jpg
+      - P1040426.jpg
+      - P1040432.jpg
+  - slug: historic-boat-ramp
+    title: Historic Boat Ramp
+    cover: plaque.jpg
+    photos:
+      - plaque.jpg
+      - P1080766.jpg
+  - slug: historic-grave-site
+    title: Historic Grave Site
+    cover: P1020472.jpg
+    photos:
+      - P1020472.jpg
+  - slug: nearby
+    title: Nearby
+    cover: about-lighthouse.jpg
+    photos:
+      - about-lighthouse.jpg
+      - P1000238.jpg
+      - P1001146.jpg
+      - P1001123.jpg
+      - P1020752.jpg
+  - slug: skies
+    title: Skies
+    cover: received_2478038359092574.jpg
+    photos:
+      - P1010132.jpg
+      - received_2478038359092574.jpg
+      - IMG20220710171501.jpg
+      - sunset01.jpg
+      - P1050286.jpg
+      - P6150207.jpg
+      - IMG20220710173256.jpg
+      - sunset06.jpg
+  - slug: port-moorowie-water-tank-art
+    title: Port Moorowie Water Tank Art
+    cover: tank04.jpg
+    photos:
+      - { file: tank04.jpg, caption: "Historic Jetty" }
+      - { file: tank03.jpg, caption: "Clydesdale working at the jetty" }
+      - { file: tank02.jpg, caption: "Historic sheep farming" }
+      - { file: tank01.jpg, caption: "Early settlers" }
+  - slug: native-garden
+    title: Native Garden
+    cover: toilet.jpg
+    photos:
+      - toilet.jpg
+      - P1030142.jpg
+      - P1040076.jpg
+      - P1040063.jpg

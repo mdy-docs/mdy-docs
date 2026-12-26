@@ -1,0 +1,5 @@
+# A whole album page. Takes: slug
+% const album = $.findOne({ path: "data/gallery.yaml" }).albums.find((a) => a.slug === req.slug)
+{{ $.render({ path: "components/breadcrumb.mdy" }, { title: album.title }) }}
+
+{{ $.render({ path: "components/photos.mdy" }, { slug: album.slug }) }}

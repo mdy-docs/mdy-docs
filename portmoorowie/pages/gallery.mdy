@@ -1,0 +1,11 @@
++++
+title: Gallery
+hero: /uploads/2024/10/Picture-141a.jpg
++++
+# Albums and their photos are listed in data/gallery.yaml
+< div class="albums"
+  % for (const album of $.findOne({ path: "data/gallery.yaml" }).albums) {
+  < a href="/gallery/{{ album.slug }}/"
+    <img src="/uploads/nggallery/{{ album.slug }}/thumbs/thumbs-{{ album.cover }}" alt="" loading="lazy"
+    <span>{{ album.title }}
+  % }

@@ -1,0 +1,13 @@
+# Newsletter links, grouped by year. Takes: years
+== Port Moorowie Whaler Newsletters
+
+% for (const y of req.years) {
+=== {{ y.year }}
+
+< ul
+  % for (const issue of y.issues) {
+  < li
+    <a data-file="{{ issue.file }}">{{ issue.title }}
+  % }
+
+% }
