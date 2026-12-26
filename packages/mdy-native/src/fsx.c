@@ -321,10 +321,11 @@ uint8_t *fsx_read(const char *root, const char *rel, size_t *len) {
     if (n < 0) { fclose(f); return NULL; }
     rewind(f);
 
-    uint8_t *bytes = malloc((size_t)n + 1); /* +1 so a zero-length read still allocates */
+    uint8_t *bytes = malloc((size_t)n + 1); /* +1 for the terminator, below */
     if (!bytes) { fclose(f); return NULL; }
     size_t got = fread(bytes, 1, (size_t)n, f);
     fclose(f);
+    bytes[got] = 0; /* not in *len: for a caller that hands the text on as a string */
     *len = got;
     return bytes;
 }

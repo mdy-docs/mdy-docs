@@ -43,9 +43,10 @@
  */
 char *fsx_list(const char *root, const char *subdir, const char *exts);
 
-/* A file's bytes. Caller frees. NULL if it cannot be read; *len is set on
- * success. Text and binary are the same call — the decoding is the caller's,
- * which is why `read` and `readBinary` differ only in the shim. */
+/* A file's bytes, and a NUL after them that *len does not count. Caller
+ * frees. NULL if it cannot be read; *len is set on success. Text and binary
+ * are the same call — the decoding is the caller's, which is why `read` and
+ * `readBinary` differ only in the shim. */
 uint8_t *fsx_read(const char *root, const char *rel, size_t *len);
 
 /* Size in bytes and mtime in epoch milliseconds. 0 on success, -1 if absent. */
