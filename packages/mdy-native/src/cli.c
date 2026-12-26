@@ -1551,10 +1551,80 @@ static const char *mime_of(const char *path) {
         { ".json", "application/json" }, { ".xml", "application/xml" }, { ".txt", "text/plain; charset=utf-8" },
         { ".svg", "image/svg+xml" }, { ".png", "image/png" }, { ".jpg", "image/jpeg" }, { ".jpeg", "image/jpeg" },
         { ".gif", "image/gif" }, { ".webp", "image/webp" }, { ".ico", "image/x-icon" }, { ".woff", "font/woff" }, { ".woff2", "font/woff2" },
+        { ".pdf", "application/pdf" }, { ".mp4", "video/mp4" }, { ".m4v", "video/mp4" }, { ".webm", "video/webm" }, { ".mov", "video/quicktime" },
+        { ".mp3", "audio/mpeg" }, { ".m4a", "audio/mp4" }, { ".ogg", "audio/ogg" }, { ".wav", "audio/wav" },
     };
     const char *ext = extension_of(path);
     for (size_t i = 0; i < sizeof TYPES / sizeof *TYPES; i++) if (ieq(ext, TYPES[i].ext)) return TYPES[i].type;
     return "application/octet-stream";
+}
+
+/* Decimal digits at `*p`, stepping past them. Returns whether there were any;
+ * a number too big for size_t stays at its largest, which is past any end. */
+static int range_number(const char **p, size_t *out) {
+    size_t n = 0;
+    const char *from = *p;
+    for (; **p >= '0' && **p <= '9'; (*p)++) {
+        size_t digit = (size_t)(**p - '0');
+        n = n > (SIZE_MAX - digit) / 10 ? SIZE_MAX : n * 10 + digit;
+    }
+    *out = n;
+    return *p != from;
+}
+
+/*
+ * The one byte range a request asks for, against a body of `size` bytes. 1 and
+ * the inclusive `*start`..`*end`, 0 for "send all of it", -1 for a range with
+ * nothing in it. The same answers as byteRange in src/serve.js.
+ *
+ * 0 covers everything a server is allowed to ignore, which is most of the
+ * grammar: another unit, several ranges at once, a malformed one — and any
+ * If-Range, since nothing here is served with a validator for it to match.
+ */
+static int byte_range(const HttpdRequest *req, size_t size, size_t *start, size_t *end) {
+    char value[128], other[8];
+    if (strcmp(req->method, "GET") != 0 || httpd_header(req, "If-Range", other, sizeof other)) return 0;
+    if (!httpd_header(req, "Range", value, sizeof value)) return 0;
+    size_t n = strlen(value);
+    if (n == sizeof value - 1) return 0;        /* cut short: not what was asked */
+    while (n && (value[n - 1] == ' ' || value[n - 1] == '\t')) value[--n] = 0;
+    if (strncmp(value, "bytes=", 6) != 0) return 0;
+    const char *p = value + 6;
+    size_t first, last;
+    int has_first = range_number(&p, &first);
+    if (*p++ != '-') return 0;
+    int has_last = range_number(&p, &last);
+    if (*p || (!has_first && !has_last)) return 0;
+    if (!has_first) {
+        /* bytes=-500 is the LAST 500, not the first */
+        if (!last || !size) return -1;
+        *start = last < size ? size - last : 0;
+        *end = size - 1;
+        return 1;
+    }
+    if (has_last && last < first) return 0;
+    if (first >= size) return -1;
+    *start = first;
+    *end = has_last && last < size ? last : size - 1;
+    return 1;
+}
+
+/* A file's bytes, or the part of them asked for. Not a nicety: Safari will not
+ * play a <video> at all from a server that ignores Range, and no browser can
+ * seek in one. */
+static void respond_bytes(Httpd *s, HttpdRequest *req, const char *type, const uint8_t *bytes, size_t len) {
+    char extra[128];
+    size_t start = 0, end = 0;
+    int ranged = byte_range(req, len, &start, &end);
+    if (ranged < 0) {
+        snprintf(extra, sizeof extra, "Accept-Ranges: bytes\r\nContent-Range: bytes */%zu\r\n", len);
+        httpd_respond(s, req, 416, type, extra, NULL, 0);
+    } else if (ranged) {
+        snprintf(extra, sizeof extra, "Accept-Ranges: bytes\r\nContent-Range: bytes %zu-%zu/%zu\r\n", start, end, len);
+        httpd_respond(s, req, 206, type, extra, bytes + start, end - start + 1);
+    } else {
+        httpd_respond(s, req, 200, type, "Accept-Ranges: bytes\r\n", bytes, len);
+    }
 }
 
 /* HTML with the live-reload client injected — serve-time only. */
@@ -1613,7 +1683,7 @@ static void dev_handle(Httpd *s, HttpdRequest *req, void *ud) {
     }
     for (size_t k = 0; k < d->binaries.count; k++) {
         Output *it = &d->binaries.items[k];
-        if (strcmp(it->path, p) == 0) { httpd_respond(s, req, 200, mime_of(p), NULL, it->bytes, it->len); return; }
+        if (strcmp(it->path, p) == 0) { respond_bytes(s, req, mime_of(p), it->bytes, it->len); return; }
     }
     /* static/ from disk, the site's own first, pinned inside each against traversal */
     if (*p && !ieq(extension_of(p), ".mdy") && !strstr(p, "..")) {
@@ -1622,7 +1692,7 @@ static void dev_handle(Httpd *s, HttpdRequest *req, void *ud) {
             size_t len = 0;
             uint8_t *bytes = fsx_read(dir, p, &len);
             if (!bytes) continue;
-            httpd_respond(s, req, 200, mime_of(p), NULL, bytes, len);
+            respond_bytes(s, req, mime_of(p), bytes, len);
             free(bytes);
             return;
         }

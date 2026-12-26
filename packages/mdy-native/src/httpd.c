@@ -259,8 +259,8 @@ const char *httpd_header(const HttpdRequest *req, const char *name, char *out, s
 
 static const char *reason(int status) {
     switch (status) {
-        case 200: return "OK"; case 400: return "Bad Request"; case 401: return "Unauthorized";
-        case 404: return "Not Found"; case 500: return "Internal Server Error"; default: return "";
+        case 200: return "OK"; case 206: return "Partial Content"; case 400: return "Bad Request"; case 401: return "Unauthorized";
+        case 404: return "Not Found"; case 416: return "Range Not Satisfiable"; case 500: return "Internal Server Error"; default: return "";
     }
 }
 

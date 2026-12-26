@@ -665,9 +665,9 @@ test('dev refuses a port already in use', async () => {
 });
 
 /* A GET, read to completion: { status, headers, body }. */
-const get = (port, path, method = 'GET') =>
+const get = (port, path, method = 'GET', headers = {}) =>
   new Promise((resolve, reject) => {
-    const req = request({ host: 'localhost', port, path, method }, (res) => {
+    const req = request({ host: 'localhost', port, path, method, headers }, (res) => {
       let body = '';
       res.setEncoding('utf8');
       res.on('data', (c) => { body += c; });
@@ -769,6 +769,60 @@ test('dev serves the site, injects live-reload, types static files, and 404s the
     await dev.until(/rendered/);
     assert.match(await event, /data:/, 'a rebuild is announced on the event stream');
     assert.match(dev.log(), /\[read\] extra\.mdy/, 'the new file was read by the rebuild');
+  } finally {
+    dev.child.kill();
+  }
+});
+
+/* The cases and the answers of test/serve.test.js, which holds node's server to
+ * the same ones. */
+test('a static file can be asked for in part, which is what lets a video play and seek', async () => {
+  const root = mkTemp();
+  writeFileSync(join(root, 'main.mdy'), '% $.emit("index.html", "home")\n');
+  mkdirSync(join(root, 'static'), { recursive: true });
+  writeFileSync(join(root, 'static', 'clip.mp4'), '0123456789');
+  writeFileSync(join(root, 'static', 'empty.mp4'), '');
+  writeFileSync(join(root, 'static', 'PHOTO.JPG'), 'x');
+
+  const dev = startDev(root);
+  try {
+    const [, port] = await dev.until(/http:\/\/localhost:(\d+)/);
+    const ask = async (range, more = {}, path = '/clip.mp4') => {
+      const res = await get(port, path, 'GET', { ...(range && { range }), ...more });
+      return [res.status, res.headers['content-range'] ?? null, res.body];
+    };
+
+    const whole = await get(port, '/clip.mp4');
+    assert.equal(whole.headers['content-type'], 'video/mp4');
+    assert.equal(whole.headers['accept-ranges'], 'bytes');
+    assert.equal(whole.headers['content-length'], '10');
+    assert.deepEqual(await ask(), [200, null, '0123456789']);
+
+    assert.deepEqual(await ask('bytes=0-1'), [206, 'bytes 0-1/10', '01']);
+    assert.deepEqual(await ask('bytes=4-'), [206, 'bytes 4-9/10', '456789']);
+    assert.deepEqual(await ask('bytes=8-99'), [206, 'bytes 8-9/10', '89']);
+    assert.deepEqual(await ask('bytes=-3'), [206, 'bytes 7-9/10', '789']);
+    assert.deepEqual(await ask('bytes=-99'), [206, 'bytes 0-9/10', '0123456789']);
+
+    assert.deepEqual(await ask('bytes=10-'), [416, 'bytes */10', '']);
+    assert.deepEqual(await ask('bytes=-0'), [416, 'bytes */10', '']);
+    assert.deepEqual(await ask('bytes=0-', {}, '/empty.mp4'), [416, 'bytes */0', '']);
+
+    /* Past what a size_t holds, at either end. */
+    const huge = '9'.repeat(40);
+    assert.deepEqual(await ask(`bytes=${huge}-`), [416, 'bytes */10', '']);
+    assert.deepEqual(await ask(`bytes=2-${huge}`), [206, 'bytes 2-9/10', '23456789']);
+    assert.deepEqual(await ask(`bytes=-${huge}`), [206, 'bytes 0-9/10', '0123456789']);
+
+    /* What a server may ignore, it answers whole — including a list too long
+     * for the buffer it is read into, which must not be read as its start. */
+    for (const range of ['bytes=5-2', 'bytes=-', 'bytes=0-1,4-5', 'lines=0-1', 'bytes=', 'bytes=1',
+                         `bytes=0-${'1'.repeat(200)},4-5`]) {
+      assert.deepEqual(await ask(range), [200, null, '0123456789'], range);
+    }
+    assert.deepEqual(await ask('bytes=0-1', { 'if-range': '"x"' }), [200, null, '0123456789']);
+
+    assert.equal((await get(port, '/PHOTO.JPG')).headers['content-type'], 'image/jpeg');
   } finally {
     dev.child.kill();
   }
