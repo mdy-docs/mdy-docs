@@ -145,8 +145,8 @@ $(LAM_AF_LIB): src/allocfail.h scripts/lamassu-af.sh $(LAM_LIBS)
 # FileSystemSyncAccessHandle objects. bj_io is four callbacks, so a native host
 # supplies its own — see src/nis.c.
 NIS_SRCS := \
-  $(NISABA)/wasm/src/db_keyenc.c $(NISABA)/wasm/src/regex.c \
-  $(NISABA)/wasm/src/db_query.c $(NISABA)/wasm/src/db_update.c $(NISABA)/wasm/src/db.c \
+  $(NISABA)/third_party/binjson-structures/src/keyenc.c $(NISABA)/engine/src/regex.c \
+  $(NISABA)/engine/src/db_query.c $(NISABA)/engine/src/db_update.c $(NISABA)/engine/src/db.c \
   $(NISABA)/third_party/binjson/src/binjson.c \
   $(NISABA)/third_party/binjson-structures/src/bjfile.c \
   $(NISABA)/third_party/binjson-structures/src/hostio.c \
@@ -157,10 +157,11 @@ NIS_SRCS := \
   $(NISABA)/third_party/binjson-structures/src/textlog.c \
   $(NISABA)/third_party/binjson-structures/src/stemmer.c \
   $(NISABA)/third_party/binjson-structures/src/textindex.c \
-  $(NISABA)/third_party/regex-engine/src/regexp.c \
+  $(NISABA)/third_party/regex-engine/src/re_lexer.c $(NISABA)/third_party/regex-engine/src/re_parser.c \
+  $(NISABA)/third_party/regex-engine/src/re_compiler.c $(NISABA)/third_party/regex-engine/src/re_vm.c \
   $(NISABA)/third_party/regex-engine/src/regex_wasm.c
 
-NIS_INC := -I$(NISABA)/wasm/include -I$(NISABA)/third_party/binjson/include \
+NIS_INC := -I$(NISABA)/engine/include -I$(NISABA)/third_party/binjson/include \
            -I$(NISABA)/third_party/binjson-structures/include \
            -I$(NISABA)/third_party/regex-engine/include
 
@@ -169,7 +170,7 @@ NIS_INC := -I$(NISABA)/wasm/include -I$(NISABA)/third_party/binjson/include \
 # nisaba vendors mdy-docs/regex-engine; lamassu has moved to mdy-docs/baru-re,
 # which is its successor — same ancestry, different version (baru-re 0.5.0 lets
 # the embedder supply the allocator, among other things). Neither prefixes its
-# symbols, so four names are defined by both: an exact-duplicate link error.
+# symbols, so the names below are defined by both.
 #
 # This is worth understanding rather than papering over, because the previous
 # build DID paper over it. It pre-linked lamassu into one relocatable object
@@ -178,17 +179,34 @@ NIS_INC := -I$(NISABA)/wasm/include -I$(NISABA)/third_party/binjson/include \
 # and any call it made to one of these four resolved to LAMASSU's differently
 # versioned implementation. Silent, and the wrong kind of wrong.
 #
-# Renaming nisaba's four at compile time keeps each engine's calls inside its
+# Renaming nisaba's at compile time keeps each engine's calls inside its
 # own engine, needs no change to either upstream, and works on every compiler.
-# It also fails LOUDLY if the overlap ever grows: a new shared name is a new
-# duplicate-symbol error, not a new silent binding.
+#
+# If the overlap grows, the linker reports only SOME of it. lamassu is an
+# archive, so a member nothing else needs is never pulled, and a name it
+# shares with nisaba binds silently instead of colliding: `next_token` and
+# `class_free` did, and nisaba's regex parser ran on lamassu's lexer until it
+# crashed. So when either engine moves, do not work from the link errors.
+# Regenerate the list: the intersection of `nm -g --defined-only` over
+# nisaba's objects (build/obj/re_*.o, regex*.o) and liblamassu_runtime.a,
+# which must be empty after the rename.
 #
 # The real fix is for nisaba to use baru-re too, so there is one regex engine
 # in the binary instead of two. That is an API migration and it is noted in
 # docs/desktop-plan.md rather than done here.
 NIS_RENAME := -Dcompile_into=nis_re_compile_into -Dparse_alt=nis_re_parse_alt \
               -Dvm_execute_internal=nis_re_vm_execute_internal \
-              -Dvm_get_indices=nis_re_vm_get_indices
+              -Dvm_get_indices=nis_re_vm_get_indices \
+              -Dnext_token=nis_re_next_token -Dclass_free=nis_re_class_free \
+              -Dannexb_canonicalize=nis_re_annexb_canonicalize \
+              -Dfree_ast=nis_re_free_ast \
+              -Dprogram_release=nis_re_program_release \
+              -Dvalidate_group_names=nis_re_validate_group_names \
+              -Dvm_context_budget_exhausted=nis_re_vm_context_budget_exhausted \
+              -Dvm_context_free=nis_re_vm_context_free \
+              -Dvm_context_new=nis_re_vm_context_new \
+              -Dvm_context_set_step_budget=nis_re_vm_context_set_step_budget \
+              -Dvm_execute=nis_re_vm_execute
 
 # ---- sukkal, in this process ----------------------------------------------
 #
@@ -199,7 +217,7 @@ NIS_RENAME := -Dcompile_into=nis_re_compile_into -Dparse_alt=nis_re_parse_alt \
 # mdy-bus's does. See src/broker.c.
 #
 # Two things about the link. sukkal vendors binjson-structures at a version
-# nisaba does not, and 41 names (bjfile_*, bpt_*) are defined by both, so
+# nisaba does not, and 46 names (bjfile_*, bpt_*) are defined by both, so
 # sukkal's units are compiled with src/sukkal_rename.h -include'd — the same
 # shape as NIS_RENAME. And binjson.c itself is byte-identical in both trees,
 # so nisaba's copy serves sukkal too.
@@ -1014,7 +1032,7 @@ check-sites: build/mdy$(EXE)
 #
 # lamassu compiles to its own archive first, and it has to: NIS_RENAME must
 # reach nisaba's regex engine and NOT baru-re, or both engines' copies of the
-# four names would be renamed to the same thing and collide again. (A
+# names would be renamed to the same thing and collide again. (A
 # `build/libnisaba.a` rule used to stand above for the same reason; nothing
 # ever linked it, since every binary compiles NIS_SRCS directly.)
 EMCC ?= emcc

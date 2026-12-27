@@ -29,7 +29,7 @@ const outDir = join(here, '..', 'dist');
 // root package's own dependency resolution, not hardcoded third_party paths.
 const rootRequire = createRequire(join(root, 'package.json'));
 const lamassuWasm = rootRequire.resolve('@mdy-docs/lamassu-js/lamassu.wasm');
-const nisabaWasm = join(dirname(rootRequire.resolve('@mdy-docs/nisaba-db/wasm')), 'lib', 'nisaba.wasm');
+const nisabaWasm = join(dirname(rootRequire.resolve('@mdy-docs/nisaba-db/wasm')), '..', 'build', 'lib', 'nisaba.wasm');
 
 await mkdir(outDir, { recursive: true });
 await build({

@@ -815,7 +815,7 @@ the dependency at the published version; no code changes.
 ```sh
 git clone --recurse-submodules https://github.com/mdy-docs/mdy-docs.git
 make -C third_party/lamassu-js pkg      # build the template engine (needs Emscripten)
-third_party/nisaba-db/wasm/build-wasm.sh  # build the database (needs emcc on PATH)
+third_party/nisaba-db/build/build-wasm.sh  # build the database (needs emcc on PATH)
 npm install
 npm test
 ```

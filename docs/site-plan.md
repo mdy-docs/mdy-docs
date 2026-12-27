@@ -71,7 +71,7 @@ setup is:
 ```sh
 git clone --recurse-submodules https://github.com/mdy-docs/edubba.git
 make -C third_party/mdy-docs/third_party/lamassu-js pkg      # needs Emscripten
-third_party/mdy-docs/third_party/nisaba-db/wasm/build-wasm.sh
+third_party/mdy-docs/third_party/nisaba-db/build/build-wasm.sh
 npm install
 ```
 

@@ -2,7 +2,7 @@
  * sukkal's copy of binjson-structures, renamed.
  *
  * sukkal vendors bjfile.c and bplustree.c at a different version from the
- * ones nisaba links into this binary, and 41 names are defined by both:
+ * ones nisaba links into this binary, and 46 names are defined by both:
  * an exact-duplicate link error, or — worse — one library's calls bound to
  * the other's implementation. This header is -include'd into every one of
  * sukkal's translation units, so its copies keep their own names and
@@ -54,4 +54,9 @@
 #define bpt_size sk_bpt_size
 #define bpt_snapshot sk_bpt_snapshot
 #define bpt_verify sk_bpt_verify
+#define bjfile_sync sk_bjfile_sync
+#define bpt_applied_index sk_bpt_applied_index
+#define bpt_pinned sk_bpt_pinned
+#define bpt_set_applied_index sk_bpt_set_applied_index
+#define bpt_sync sk_bpt_sync
 #endif
