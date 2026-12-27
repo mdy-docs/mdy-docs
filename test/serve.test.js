@@ -33,6 +33,45 @@ after(async () => {
 
 const get = (path) => fetch(new URL(path, site.url));
 
+/**
+ * Edit a file and wait, as a browser would, for the reload that shows it:
+ * hold an SSE connection, and on each ping fetch `page` until it matches.
+ *
+ * Not simply the first ping. The site is shared by this whole file and
+ * other tests write into it, so a rebuild that an EARLIER change started
+ * can ping after this one connects, and the page is then still the old one.
+ */
+async function editAndReload(file, text, page, expected) {
+  const events = await get('/__mdy__/events');
+  const reader = events.body.getReader();
+  const decoder = new TextDecoder();
+  let timer;
+  const late = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`no reload showed the edit to ${file} within 10s`)), 10_000);
+  });
+  const shown = (async () => {
+    let buffer = '';
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) throw new Error('SSE stream closed before a reload showed the edit');
+      buffer += decoder.decode(value, { stream: true });
+      const at = buffer.lastIndexOf('data: reload\n\n');
+      if (at < 0) continue;
+      buffer = buffer.slice(at + 'data: reload\n\n'.length);
+      const html = await (await get(page)).text();
+      if (expected.test(html)) return html;
+    }
+  })();
+  shown.catch(() => {}); // if `late` wins, cancelling the reader ends this one too
+  try {
+    await writeFile(join(siteDir, file), text);
+    return await Promise.race([shown, late]);
+  } finally {
+    clearTimeout(timer);
+    await reader.cancel();
+  }
+}
+
 test('serves rendered pages from memory, with the reload client injected', async () => {
   const res = await get('/');
   assert.equal(res.status, 200);
@@ -122,34 +161,12 @@ test('path traversal out of static/ is refused', async () => {
 });
 
 test('editing content rebuilds and pings live-reload clients', async () => {
-  // Hold an SSE connection like a browser would.
-  const events = await get('/__mdy__/events');
-  const reader = events.body.getReader();
-  const sawReload = (async () => {
-    const decoder = new TextDecoder();
-    let buffer = '';
-    for (;;) {
-      const { value, done } = await reader.read();
-      if (done) throw new Error('SSE stream closed before a reload event');
-      buffer += decoder.decode(value, { stream: true });
-      if (buffer.includes('data: reload')) return;
-    }
-  })();
-
-  await writeFile(
-    join(siteDir, 'about.mdy'),
-    '+++\ntitle: About the tablet house\n+++\nRewritten while the server watched.\n'
+  const html = await editAndReload(
+    'about.mdy',
+    '+++\ntitle: About the tablet house\n+++\nRewritten while the server watched.\n',
+    '/about/',
+    /Rewritten while the server watched/
   );
-
-  await Promise.race([
-    sawReload,
-    new Promise((_, reject) =>
-      setTimeout(() => reject(new Error('no reload event within 10s of the edit')), 10_000)
-    ),
-  ]);
-  await reader.cancel();
-
-  const html = await (await get('/about/')).text();
   assert.match(html, /<h1 id="[^"]*">About the tablet house<\/h1>/);
   assert.match(html, /Rewritten while the server watched/);
 });
@@ -160,28 +177,12 @@ test('editing one post rebuilds the whole script-defined site (no incremental re
   // rebuild walks the whole directory and re-runs the entry from scratch
   // (src/script-site.js's own file-level comment). So editing ONE
   // post rebuilds EVERY output, not just that post's page.
-  const events = await get('/__mdy__/events');
-  const reader = events.body.getReader();
-  const sawReload = (async () => {
-    const decoder = new TextDecoder();
-    let buffer = '';
-    for (;;) {
-      const { value, done } = await reader.read();
-      if (done) throw new Error('SSE stream closed before a reload event');
-      buffer += decoder.decode(value, { stream: true });
-      if (buffer.includes('data: reload')) return;
-    }
-  })();
-
-  await writeFile(
-    join(siteDir, 'posts', '2026-07-hello.mdy'),
-    '+++\ntitle: Hello world\ndate: 2026-07-18\n+++\nEdited again, this time via serve.'
+  await editAndReload(
+    join('posts', '2026-07-hello.mdy'),
+    '+++\ntitle: Hello world\ndate: 2026-07-18\n+++\nEdited again, this time via serve.',
+    '/posts/hello/',
+    /Edited again, this time via serve/
   );
-  await Promise.race([
-    sawReload,
-    new Promise((_, reject) => setTimeout(() => reject(new Error('no reload within 10s')), 10_000)),
-  ]);
-  await reader.cancel();
 
   assert.ok(site.stats.rebuilt.includes('posts/hello/index.html'));
   assert.equal(site.stats.reused.length, 0);
